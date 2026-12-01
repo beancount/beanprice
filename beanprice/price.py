@@ -450,9 +450,19 @@ def get_price_jobs_up_to_date(
     else:
         raise ValueError("Invalid Update Rate")
 
+    # The weekday and weekly rates align the start of an interval to the Friday
+    # before it, which may already have a price.
+    existing_prices = {
+        (date, base, quote)
+        for (base, quote), dated_prices in price_map.items()
+        for date, _ in dated_prices
+    }
+
     jobs = []
     # Build up the list of jobs to fetch prices for.
     for key in required_prices:
+        if key in existing_prices:
+            continue
         date, base, quote = key
         psources = currency_map.get((base, quote), None)
         if not psources:
@@ -923,7 +933,7 @@ def process_args() -> Tuple[
             jobs.extend(
                 get_price_jobs_up_to_date(
                     entries,
-                    latest_date,
+                    latest_date + datetime.timedelta(days=1),
                     args.inactive,
                     args.undeclared,
                     args.update_rate,
