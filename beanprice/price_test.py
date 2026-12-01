@@ -8,6 +8,7 @@ import logging
 import shutil
 import sys
 import tempfile
+import textwrap
 import types
 import unittest
 from os import path
@@ -623,6 +624,70 @@ class TestFilters(unittest.TestCase):
             },
             {(job.base, job.quote, job.date) for job in jobs},
         )
+
+
+class TestUpdateDates(unittest.TestCase):
+    LEDGER = """
+        2000-01-10 open Assets:Invest
+        2000-01-10 open Assets:Cash
+
+        2010-01-01 commodity TEST
+          price: "USD:yahoo/TEST"
+
+        2021-01-04 * "Buy"
+          Assets:Invest  1 TEST {10 USD}
+          Assets:Cash  -10 USD
+    """
+
+    def update_dates(self, last_price, *args):
+        """Return the dates of the jobs for a ledger last priced on the given day."""
+        ledger = textwrap.dedent(self.LEDGER) + f"\n{last_price} price TEST 10 USD\n"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filename = path.join(tmpdir, "ledger.beancount")
+            with open(filename, "w", encoding="utf8") as ledger_file:
+                ledger_file.write(ledger)
+            _, jobs, __, ___ = run_with_args(
+                price.process_args, ["--no-cache", "--update", *args, filename]
+            )
+        return [job.date.isoformat() for job in jobs]
+
+    def test_includes_given_date(self):
+        # 2021-01-08 is a Friday.
+        for rate in "daily", "weekday", "weekly":
+            with self.subTest(rate=rate):
+                self.assertEqual(
+                    ["2021-01-08"],
+                    self.update_dates(
+                        "2021-01-07", "--date=2021-01-08", "--update-rate=" + rate
+                    )[-1:],
+                )
+
+    def test_includes_today(self):
+        today = datetime.date.today()
+        yesterday = today - datetime.timedelta(days=1)
+        self.assertEqual(
+            [today.isoformat()], self.update_dates(yesterday, "--update-rate=daily")
+        )
+
+    def test_up_to_date(self):
+        for rate in "daily", "weekday", "weekly":
+            with self.subTest(rate=rate):
+                self.assertEqual(
+                    [],
+                    self.update_dates(
+                        "2021-01-08", "--date=2021-01-08", "--update-rate=" + rate
+                    ),
+                )
+
+    def test_weekend_does_not_repeat_friday(self):
+        for rate in "weekday", "weekly":
+            with self.subTest(rate=rate):
+                self.assertEqual(
+                    [],
+                    self.update_dates(
+                        "2021-01-08", "--date=2021-01-10", "--update-rate=" + rate
+                    ),
+                )
 
 
 class TestFromFile(unittest.TestCase):
