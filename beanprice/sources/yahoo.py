@@ -199,6 +199,7 @@ class Source(source.Source):
         if latest is None:
             raise YahooError("Could not find price before {} in {}".format(time, series))
 
+        data_dt, price = latest
         return source.SourcePrice(price, data_dt, currency)
 
     def get_daily_prices(
