@@ -142,6 +142,26 @@ class YahooFinancePriceFetcher(unittest.TestCase):
             with date_utils.intimezone(tzname):
                 self._test_get_historical_price()
 
+    def test_historical_price_excludes_cutoff_and_later_quotes(self):
+        with mock.patch.object(yahoo.requests, "Session"):
+            yahoo_source = yahoo.Source()
+        cutoff = datetime.datetime(2024, 1, 4, 15, tzinfo=tz.tzutc())
+        previous = cutoff - datetime.timedelta(days=1)
+        for minutes in (0, 1):
+            with self.subTest(minutes=minutes):
+                series = [
+                    (previous - datetime.timedelta(days=1), Decimal("10")),
+                    (previous, Decimal("11")),
+                    (cutoff + datetime.timedelta(minutes=minutes), Decimal("12")),
+                ]
+                with mock.patch.object(
+                    yahoo, "get_price_series", return_value=(series, "USD")
+                ):
+                    quote = yahoo_source.get_historical_price("TEST", cutoff)
+                self.assertEqual(Decimal("11"), quote.price)
+                self.assertEqual(previous, quote.time)
+                self.assertEqual("USD", quote.quote_currency)
+
     def test_parse_response_error_status_code(self):
         response = MockResponse(
             '{"quoteResponse": {"error": "Not supported", "result": [{}]}}', status_code=400
