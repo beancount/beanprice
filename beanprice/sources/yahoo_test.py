@@ -66,6 +66,37 @@ class YahooFinancePriceFetcher(unittest.TestCase):
             with date_utils.intimezone(tzname):
                 self._test_get_latest_price()
 
+    def test_latest_quote_currency_from_payload(self):
+        cases = [
+            ("LSEUSD.L", "gb_market", "USD", "USD"),
+            ("BT-A.L", "gb_market", "GBp", "GBX"),
+            ("BNS.TO", "ca_market", None, "CAD"),
+        ]
+        for ticker, market, currency, expected in cases:
+            with self.subTest(ticker=ticker):
+                quote = {
+                    "symbol": ticker,
+                    "market": market,
+                    "currency": currency,
+                    "regularMarketPrice": 105.5,
+                    "regularMarketTime": 1522353589,
+                    "gmtOffSetMilliseconds": 0,
+                    "exchangeTimezoneName": "UTC",
+                }
+                response = MockResponse(
+                    json.dumps({"quoteResponse": {"error": None, "result": [quote]}})
+                )
+                with mock.patch.object(yahoo.requests, "Session") as session:
+                    session.return_value.get.return_value = mock.Mock(text="crumb")
+                    yahoo_source = yahoo.Source()
+                    yahoo_source.session.get.return_value = response
+                    srcprice = yahoo_source.get_latest_price(ticker)
+
+                self.assertEqual(expected, srcprice.quote_currency)
+                self.assertEqual(Decimal("105.5"), srcprice.price)
+                params = yahoo_source.session.get.call_args.kwargs["params"]
+                self.assertIn("currency", params["fields"].split(","))
+
     def _test_get_historical_price(self):
         response = MockResponse(
             textwrap.dedent("""
