@@ -63,7 +63,18 @@ _MARKETS = {
 
 
 def parse_currency(result: Dict[str, Any]) -> Optional[str]:
-    """Infer the currency from the result."""
+    """Prefer the quoted currency, falling back to the market's default."""
+    currency = result.get("currency")
+    if currency == "GBp":
+        # Yahoo's mixed-case code is pence, not pounds.
+        return "GBX"
+    if (
+        isinstance(currency, str)
+        and currency.isascii()
+        and currency.isalpha()
+        and currency.isupper()
+    ):
+        return currency
     if "market" not in result:
         return None
     return _MARKETS.get(result["market"], None)
@@ -149,7 +160,7 @@ class Source(source.Source):
         """See contract in beanprice.source.Source."""
 
         url = "https://query1.finance.yahoo.com/v7/finance/quote"
-        fields = ["symbol", "regularMarketPrice", "regularMarketTime"]
+        fields = ["symbol", "regularMarketPrice", "regularMarketTime", "currency"]
         payload = {
             "symbols": ticker,
             "fields": ",".join(fields),
