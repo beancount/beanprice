@@ -56,6 +56,22 @@ class EastMoneyFundFetcher(unittest.TestCase):
             self.assertEqual(Decimal("5.1890"), srcprice.price)
             self.assertEqual("CNY", srcprice.quote_currency)
 
+    def test_series_preserves_nav_on_dividend_day(self):
+        html = CONTENTS.replace(
+            "<td class='red unbold'></td>",
+            "<td class='red unbold'>每份派现金0.0800元</td>",
+            1,
+        )
+        begin = datetime.datetime(2020, 9, 11, tzinfo=eastmoneyfund.TIMEZONE)
+        end = datetime.datetime(2020, 10, 9, 16, tzinfo=eastmoneyfund.TIMEZONE)
+        with response(html):
+            quotes = eastmoneyfund.Source().get_prices_series("377240", begin, end)
+        self.assertEqual(len(quotes), 16)
+        self.assertEqual(
+            quotes[-1],
+            source.SourcePrice(Decimal("5.1890"), end.replace(hour=15), "CNY"),
+        )
+
     def test_historical_price(self):
         with response(CONTENTS):
             time = datetime.datetime(2018, 3, 27, 0, 0, 0, tzinfo=tz.tzutc())
