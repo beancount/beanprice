@@ -12,7 +12,7 @@ Timezone information: Input and output datetimes are specified via UTC
 timestamps.
 """
 
-from decimal import Decimal, getcontext
+from decimal import Decimal, localcontext
 
 import re
 import csv
@@ -118,12 +118,10 @@ vs. ({symbol}, {symbol_rate_date})"
 (EUR{symbol}: {eur_to_symbol}, EUR{base}: {eur_to_base})"
         )
 
-    # Derive precision from sunrates (must be at least 5)
-    minimal_precision = 5
-    getcontext().prec = max(
-        minimal_precision, min(base_rate_precision, symbol_rate_precision)
-    )
-    price = eur_to_symbol / eur_to_base
+    # Use the subrates' precision without changing the caller's Decimal context.
+    with localcontext() as context:
+        context.prec = max(5, min(base_rate_precision, symbol_rate_precision))
+        price = eur_to_symbol / eur_to_base
     time = parse(base_rate_date).replace(tzinfo=tz.tzutc())
     return source.SourcePrice(price, time, symbol)
 

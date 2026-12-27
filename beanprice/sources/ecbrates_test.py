@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, getcontext, localcontext
 from unittest import mock
 import requests
 from dateutil import tz
@@ -59,6 +59,20 @@ class ECBRatesErrorFetcher(unittest.TestCase):
             self.assertEqual(
                 datetime(2024, 12, 24, 0, 0, 0, tzinfo=tz.tzutc()), srcprice.time
             )
+
+    def test_quote_preserves_caller_decimal_context(self):
+        with localcontext() as context, response(ECB_CSV):
+            context.prec = 12
+            context.clear_flags()
+            expected = Decimal(1) / Decimal("11.5335")
+            context.clear_flags()
+
+            rate = ecbrates.Source().get_latest_price("SEK-EUR")
+
+            self.assertEqual(rate.price, Decimal("0.0867039"))
+            self.assertEqual(getcontext().prec, 12)
+            self.assertFalse(any(getcontext().flags.values()))
+            self.assertEqual(Decimal(1) / Decimal("11.5335"), expected)
 
     def test_historical_price(self):
         time = datetime(2024, 12, 6, 16, 0, 0, tzinfo=tz.tzlocal()).astimezone(
