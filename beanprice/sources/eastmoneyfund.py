@@ -47,7 +47,7 @@ def parse_page(page):
     tr_re = re.compile(r"<tr>(.*?)</tr>")
     item_re = re.compile(
         r"<td>(\d{4}-\d{2}-\d{2})</td><td.*?>(.*?)</td><td.*?>(.*?)</td>"
-        "<td.*?>(.*?)</td><td.*?>(.*?)</td><td.*?>(.*?)</td><td.*?></td>",
+        "<td.*?>(.*?)</td><td.*?>(.*?)</td><td.*?>(.*?)</td><td[^>]*>.*?</td>",
         re.X,
     )
     header_match = re.compile(
